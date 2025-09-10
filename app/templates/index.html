@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今日头条 - 短文本分类系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
+    <link rel="st|ylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+ <!-- 调试信息 -->
+{#    <script>#}
+{#        console.log("静态文件URL:", "{{ url_for('static', filename='css/index.css') }}");#}
+{#    </script>#}
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-newspaper"></i> 今日头条短文本分类系统</h1>
+            <p>自动将短文本投递到对应的内容频道</p>
+        </header>
+
+        <div class="main-content">
+            <div class="input-section">
+                <h2>文本分类</h2>
+                <div class="input-group">
+                    <textarea id="textInput" placeholder="请输入要分类的短文本..." rows="4"></textarea>
+                    <button onclick="classifyText()" class="btn-primary">
+                        <i class="fas fa-paper-plane"></i> 分类投递
+                    </button>
+                </div>
+            </div>
+
+            <div class="result-section">
+                <h2>分类结果</h2>
+                <div id="loading" class="loading" style="display: none;">
+                    <i class="fas fa-spinner fa-spin"></i> 正在分类中...
+                </div>
+                <div id="resultContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function classifyText() {
+            const text = document.getElementById('textInput').value.trim();
+            if (!text) {
+                alert('请输入要分类的文本');
+                return;
+            }
+            showLoading();
+
+            fetch('http://127.0.0.1:4090/fast_bert_inference', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    text: text,
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log(data)
+                hideLoading();
+                if (data.success) {
+                    const container = document.getElementById('resultContainer');
+                    container.innerHTML = `<p><strong>BERT：</strong>${data.result_bert}</p>
+                                          <p><strong>FastText：</strong>${data.result_fast}</p>
+                                          <p><strong>Random：</strong>${data.result_rf}</p>`;
+                } else {
+                    showError(data.error);
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                showError('分类失败: ' + error);
+            });
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultContainer').innerHTML = '';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function showError(message) {
+            const container = document.getElementById('resultContainer');
+            container.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        // 回车键提交
+        document.getElementById('textInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                classifyText();
+            }
+        });
+    </script>
+</body>
+</html>
